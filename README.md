@@ -1,23 +1,23 @@
 # Lawra Bot for Python
 
-[MIT licensed](LICENSE) · Local developer preview
+Build a bot that replies to direct messages on [Lawra](https://www.lawra.site) using the official async Python SDK for Bot API v1. Register commands, handle button taps and send files. Run your code on your own computer or server.
 
-Async Python client for developer-hosted Lawra bots. Alpha, targeting Bot API v1. Requires Python 3.10 or later. This is a source checkout. Do not assume a package with a similar name on PyPI belongs to this project.
+[Installation](#installation) · [Python API](#python-api) · [Examples](https://github.com/alex46x/lawra-bot-python/tree/main/examples) · [MIT license](https://github.com/alex46x/lawra-bot-python/blob/main/LICENSE)
 
-## Run a bot in five minutes
+## Installation
 
-1. Open [LawraDev](https://www.lawra.site/lawradev), create a workspace and a bot. Store the recovery key separately. Use the bot token for this process. A pending bot is available for owner testing.
-2. Install from this repository in PowerShell. The prompt keeps the token out of command history.
+Use Python 3.10 or later. In a virtual environment, install the `lawra-bot` distribution and import it as `lawra`.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-$env:LAWRA_BOT_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot token' -AsSecureString)).Password
-.\.venv\Scripts\python.exe examples\hello.py
+```sh
+python -m pip install lawra-bot
+python -c "from lawra import Bot, Button"
 ```
 
-3. Open the bot's Test chat and press Start. Tap Help and try `/hello Riya`. Allow up to a minute for an idle worker to poll. Stop with Ctrl+C, then run `Remove-Item Env:LAWRA_BOT_TOKEN` in that shell.
-4. For a public launch, request admin approval and host the worker on a machine you control. Keep one polling instance per token. Closing your laptop stops a local worker. A bot has no room or broadcast access.
+## Run your first bot
+
+Create a workspace and a bot in [LawraDev](https://www.lawra.site/lawradev). Save your workspace recovery key separately. The program only needs the **bot token**.
+
+Save this as `bot.py`.
 
 ```python
 import os
@@ -25,20 +25,49 @@ from lawra import Bot, Button, Message
 
 bot = Bot(os.environ["LAWRA_BOT_TOKEN"])
 
-@bot.command("start")
-async def start(m: Message):
-    await m.reply("Choose a topic", buttons=[[Button("Python", "topic:python")]])
 
-@bot.callback("topic:python")
-async def python_topic(m: Message):
-    await m.reply("Try /help for instructions.")
+@bot.command("start")
+async def start(message: Message) -> None:
+    await message.reply("Welcome!", buttons=[[Button("Help", "help")]])
+
+
+@bot.callback("help")
+@bot.command("help")
+async def help_menu(message: Message) -> None:
+    await message.reply("Send /start to see the menu.")
+
 
 @bot.message()
-async def fallback(m: Message):
-    await m.reply("Send /start to see the menu.")
+async def fallback(message: Message) -> None:
+    await message.reply("Try /help.")
 
-bot.run()
+
+if __name__ == "__main__":
+    bot.run()
 ```
+
+Set `LAWRA_BOT_TOKEN` in your hosting service's secret settings. To run locally, use one of these prompts to keep the token out of your command history.
+
+**Windows PowerShell**
+
+```powershell
+$env:LAWRA_BOT_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot token' -AsSecureString)).Password
+python bot.py
+Remove-Item Env:LAWRA_BOT_TOKEN
+```
+
+**Linux or macOS with Bash**
+
+```bash
+read -rsp "Bot token: " LAWRA_BOT_TOKEN
+export LAWRA_BOT_TOKEN
+python bot.py
+unset LAWRA_BOT_TOKEN
+```
+
+In LawraDev, open the bot's **Test chat**, press **Start** and tap **Help**. Allow up to a minute for an idle worker to poll. Press Ctrl+C to stop polling.
+
+Keep one polling process running per token. Pending bots are available to their owners for testing. Request admin approval before making yours public. Bots can reply to users in direct chats only. They cannot join rooms or broadcast messages.
 
 ## Python API
 
@@ -62,11 +91,11 @@ bot.run()
 
 Message fields include `text`, `args`, `files`, `callback_data`, `source_id`, `created_at`, `chat_id` and `update_id`. Use an explicit reply or ack in every matching handler. Each intentional button tap has its own update ID. Unhandled failures may redeliver. Make external side effects idempotent using a durable record keyed by bot and update ID. Save file IDs and reuse the exact reply on retry. A timeout can mean the first request succeeded.
 
-Use [the media example](examples/media.py) with GUIDE_PDF set to a local file. Media needs enabled private storage on Lawra and available bot quota. The SDK does not require R2 keys. HTTPX request logging can include signed storage URLs. Keep it disabled and do not log incoming messages or webhook bodies.
+Use [the media example](https://github.com/alex46x/lawra-bot-python/blob/main/examples/media.py) with GUIDE_PDF set to a local file. Media needs enabled private storage on Lawra and available bot quota. The SDK does not require R2 keys. HTTPX request logging can include signed storage URLs. Keep it disabled and do not log incoming messages or webhook bodies.
 
 ## Webhook pilot
 
-Use either polling or a verified webhook. The operator must allow the HTTPS host. Install `fastapi` and `uvicorn` in the example environment, set LAWRA_BOT_TOKEN and LAWRA_SIGNING_KEY, then run `python -m uvicorn webhook:app` inside examples behind your HTTPS proxy. Configure the /lawra endpoint in LawraDev and verify it. [This example](examples/webhook.py) reuses the polling handlers.
+Use either polling or a verified webhook. The operator must allow the HTTPS host. Install `fastapi` and `uvicorn` in the example environment, set LAWRA_BOT_TOKEN and LAWRA_SIGNING_KEY, then run `python -m uvicorn webhook:app` from the repository's examples directory behind your HTTPS proxy. Configure the /lawra endpoint in LawraDev and verify it. [This example](https://github.com/alex46x/lawra-bot-python/blob/main/examples/webhook.py) reuses the polling handlers.
 
 For other frameworks pass raw bytes and headers to `await Webhook(bot, key).handle(headers, body)`. Create one receiver per bot at startup. Return its status and headers unchanged. The receiver verifies HMAC, handles the proof challenge and remembers the last 2,048 successes per process. Server retries depend on the operator's scheduler. Durable deduplication across workers and restarts belongs to your application.
 
@@ -77,4 +106,4 @@ For other frameworks pass raw bytes and headers to `await Webhook(bot, key).hand
 - Polling backs off for 429, 5xx and network errors. Handle APIError, NetworkError and ProtocolError in custom integrations.
 - Use `python -m pip install -e ".[dev]"`, `python -m unittest discover -s tests -v` and `python -m build`. Tests use fake tokens and HTTP fixtures.
 
-Read [architecture and roadmap](ARCHITECTURE.md) and [release checklist](RELEASE.md).
+Read [architecture and roadmap](https://github.com/alex46x/lawra-bot-python/blob/main/ARCHITECTURE.md) and [release checklist](https://github.com/alex46x/lawra-bot-python/blob/main/RELEASE.md).

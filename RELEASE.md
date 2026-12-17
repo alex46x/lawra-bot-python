@@ -1,13 +1,18 @@
-# Maintainer checklist
+# Releasing lawra-bot
 
-The source and builds are local until a maintainer authorizes distribution.
+## 0.1.0
 
-1. Confirm ownership, license, repository visibility and the distribution name. Check for conflicting imports named lawra. Keep a new repository independent of the web application. Publish only this tracked tree. Never include .env files, tokens or user messages.
-2. Require passing CI and review the changelog. Run python -m build from a clean checkout. Inspect wheel and sdist contents, run python -m twine check dist/*, and test the installed wheel in a fresh environment.
-3. Use a new pending test bot and disposable files. Test commands, callback, consent, Stop, uploads, download limits and webhook verification with the real operator. Revoke temporary keys. Record any limitations.
-4. Configure a protected publishing environment using [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/). Set up TestPyPI and PyPI separately. The included CI workflow only tests and builds. No uploads run on push.
-5. Follow the [packaging guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/). Test a versioned prerelease on TestPyPI with dependencies installed separately. Verify the artifact in isolation. After owner approval, publish the exact reviewed artifacts to PyPI. Check installation and tag the matching commit. Never reuse a released version number.
+First public release of the async Python SDK for Lawra Bot API v1.
 
-## 0.1.0a1
+- Handle commands, text, attachments and button callbacks in direct chats.
+- Poll for updates, reply once per update, acknowledge, edit or delete a reply.
+- Upload and download media, send albums and attach audio thumbnails.
+- Verify signed webhook requests on approved HTTPS hosts. Webhook delivery remains a pilot. Use polling if your host has not been approved.
 
-Initial v1 alpha with async polling, direct chat replies, callbacks, scoped file transfers and signed webhook receiver. No production delivery guarantee or automatic hosting.
+## Maintainer checklist
+
+1. Update the version in `pyproject.toml` and the release notes. Check the SDK repository for credentials and review the Python SDK checks on `main`.
+2. Configure [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/) for `lawra-bot`, owner `alex46x`, repository `lawra-bot-python`, workflow `publish.yml`. Leave the environment blank to match this workflow. Limit workflow write access to trusted maintainers. No PyPI API token is needed.
+3. Go to [Publish to PyPI](https://github.com/alex46x/lawra-bot-python/actions/workflows/publish.yml), select **Run workflow** on `main` and enter the exact version. Leave **Publish to production PyPI** unchecked to build downloadable distributions only. Each run builds from its selected commit.
+4. For a production release, verify the commit and version, check **Publish to production PyPI** and run the workflow. Only the publishing job receives OIDC permission. Pushes and pull requests never publish.
+5. Check the [PyPI files](https://pypi.org/project/lawra-bot/#files) and install the exact version in a clean environment. Tag the published commit with `v` followed by the version. Never reuse a published filename.

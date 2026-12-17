@@ -41,6 +41,6 @@ flowchart LR
 | 4 | Signed webhook adapter | Verify challenge proof, valid events, tampering, expiry and retry status |
 | 5 | Examples, package and CI | Run tests, build wheel and sdist, install wheel in isolation and test against a private local bot |
 | 6 | Private beta | Test a developer-hosted bot, actual R2 and HTTPS webhook delivery with fresh credentials. Check stopped chats and rate limits. Review API ergonomics with developers |
-| 7 | Publication | Confirm license, repository owner and PyPI name. Publish a pre-release to TestPyPI, install in a clean environment, then approve a PyPI release. Verify installation and keep a changelog |
+| 7 | Publication | Confirm license, repository owner and PyPI name. Build and check the distributions, then publish directly to PyPI using Trusted Publishing. Verify installation and keep a changelog |
 
 Before 1.0, decide on middleware, composable filters, persistent conversation state and bounded concurrency from beta feedback. Keep the lowest supported Python version in CI. Document migrations for breaking changes. Separate advanced bot runtime features from server capabilities. Room permissions, proactive sends, live voice, and multiple replies would require a separately reviewed Lawra API change. None are implied by the SDK.
