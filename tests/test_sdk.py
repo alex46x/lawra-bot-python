@@ -57,6 +57,34 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     def msg(self):
         return Message.parse(self.bot, TURN)
 
+    async def test_rich_replies(self):
+        message = self.msg()
+        await message.action()
+        self.assertFalse(message.answered)
+        for invalid in [
+            Button("link", url="http://example.org"),
+            Button("copy", "data", copy="abc"),
+            Button("bad"),
+        ]:
+            with self.assertRaises(ValueError):
+                invalid.payload()
+        for texts in [["one"], ["a"] * 6, ["a", " "]]:
+            with self.assertRaises(ValueError):
+                await message.reply_many(texts)
+        await message.reply_many(
+            ["**A**", "B"],
+            parse_mode="Markdown",
+            quote=True,
+            buttons=[[Button("Site", url="https://example.org"), Button("Copy", copy="abc")]],
+        )
+        self.assertEqual(self.calls[-1][0], "sendMessages")
+        self.assertEqual(self.calls[-1][1]["buttons"][0][1], {"text": "Copy", "copy": "abc"})
+        self.assertTrue(self.calls[-1][1]["quote"])
+        with self.assertRaises(RuntimeError):
+            await message.action()
+        await message.edit("New", remove_keyboard=True)
+        self.assertTrue(self.calls[-1][1]["removeKeyboard"])
+
     async def test_token_and_origin(self):
         for url in ("http://example.com", "https://user@example.com", "https://example.com/other"):
             with self.assertRaises(ValueError):

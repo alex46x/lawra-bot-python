@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lawra-bot"
-version = "0.1.0"
+version = "0.2.0"
 description = "Official async Python SDK for Lawra bots with commands, buttons, media and webhooks"
 readme = "README.md"
 license = "MIT"

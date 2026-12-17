@@ -6,6 +6,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from .client import Client, ProtocolError
 
@@ -20,13 +21,29 @@ def _validate(text: str, maximum: int = 2000, *, optional: bool = False) -> str:
 @dataclass(frozen=True)
 class Button:
     text: str
-    data: str
+    data: str | None = None
+    url: str | None = None
+    copy: str | None = None
 
     def payload(self) -> dict[str, str]:
         label = _validate(self.text, 40)
         if re.search(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", label):
             raise ValueError("Invalid button label")
-        if not self.data.strip() or len(self.data.encode()) > 64:
+        if sum(v is not None for v in (self.data, self.url, self.copy)) != 1:
+            raise ValueError("Choose one button action")
+        if self.url is not None:
+            dest = urlsplit(self.url)
+            if (
+                dest.scheme != "https"
+                or not dest.hostname
+                or dest.username is not None
+                or re.search(r"[\s\\]", self.url)
+            ):
+                raise ValueError("Use a valid HTTPS URL without credentials")
+            return {"text": label, "url": _validate(self.url, 1024)}
+        if self.copy is not None:
+            return {"text": label, "copy": _validate(self.copy, 256)}
+        if self.data is None or not self.data.strip() or len(self.data.encode()) > 64:
             raise ValueError("Button data must be 1 to 64 UTF-8 bytes")
         return {"text": label, "data": self.data}
 
@@ -129,14 +146,84 @@ class Message:
             raise ProtocolError("Reply confirmation mismatch")
         self.answered = True
 
-    async def reply(self, text: str, *, buttons: Keyboard | None = None) -> None:
-        await self._finish("sendMessage", text=_validate(text), **_buttons(buttons))
+    async def action(
+        self,
+        action: Literal[
+            "typing", "processing", "upload_photo", "upload_document", "record_voice"
+        ] = "typing",
+    ) -> None:
+        self._open()
+        await self._call("sendChatAction", action=action)
+
+    @staticmethod
+    def _options(
+        buttons: Keyboard | None,
+        parse_mode: Literal["Markdown"] | None,
+        quote: bool,
+        remove_keyboard: bool,
+    ) -> dict[str, Any]:
+        if buttons is not None and remove_keyboard:
+            raise ValueError("Choose buttons or remove_keyboard")
+        options = _buttons(buttons)
+        if parse_mode is not None:
+            if parse_mode != "Markdown":
+                raise ValueError("Only Markdown is supported")
+            options["parseMode"] = parse_mode
+        if quote:
+            options["quote"] = True
+        if remove_keyboard:
+            options["removeKeyboard"] = True
+        return options
+
+    async def reply(
+        self,
+        text: str,
+        *,
+        buttons: Keyboard | None = None,
+        parse_mode: Literal["Markdown"] | None = None,
+        quote: bool = False,
+        remove_keyboard: bool = False,
+    ) -> None:
+        await self._finish(
+            "sendMessage",
+            text=_validate(text),
+            **self._options(buttons, parse_mode, quote, remove_keyboard),
+        )
+
+    async def reply_many(
+        self,
+        texts: Sequence[str],
+        *,
+        buttons: Keyboard | None = None,
+        parse_mode: Literal["Markdown"] | None = None,
+        quote: bool = False,
+        remove_keyboard: bool = False,
+    ) -> None:
+        """Send two to five bubbles atomically. Buttons belong to the last bubble."""
+        if isinstance(texts, str) or not 2 <= len(texts) <= 5:
+            raise ValueError("Provide 2 to 5 messages")
+        await self._finish(
+            "sendMessages",
+            texts=[_validate(t) for t in texts],
+            **self._options(buttons, parse_mode, quote, remove_keyboard),
+        )
 
     async def ack(self) -> None:
         await self._finish("ack")
 
-    async def edit(self, text: str) -> None:
-        await self._call("editMessageText", text=_validate(text))
+    async def edit(
+        self,
+        text: str,
+        *,
+        buttons: Keyboard | None = None,
+        remove_keyboard: bool = False,
+        parse_mode: Literal["Markdown"] | None = None,
+    ) -> None:
+        await self._call(
+            "editMessageText",
+            text=_validate(text),
+            **self._options(buttons, parse_mode, False, remove_keyboard),
+        )
 
     async def delete(self) -> None:
         await self._call("deleteMessage")

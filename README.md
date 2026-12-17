@@ -81,7 +81,10 @@ Keep one polling process running per token. Pending bots are available to their 
 | `@bot.command("hello")` | Exact slash command. Read the remainder in `m.args`. Add shortcuts separately in LawraDev. |
 | `@bot.callback("value")` | Match callback data. Use `@bot.callback()` as fallback. Labels never trigger commands. |
 | `@bot.message()` | Ordinary text, unmatched commands and incoming attachments |
-| `await m.reply(text, buttons=...)` | One reply per incoming update. Up to 2,000 UTF-16 units, 5 rows of 3 buttons, labels up to 40 units, data up to 64 UTF-8 bytes. |
+| `await m.reply(text, buttons=...)` | One atomic response per incoming update. Use `reply_many` for multiple text bubbles. Up to 2,000 UTF-16 units, 5 rows of 3 buttons, labels up to 40 units, data up to 64 UTF-8 bytes. |
+| `await m.reply_many(["**Welcome**", "Choose a topic"], parse_mode="Markdown", quote=True)` | 2–5 text bubbles, one quota unit each. Quote the incoming message on the first bubble. Edit the last bubble or delete the batch. |
+| `Button("Docs", url="https://example.org")`, `Button("Copy", copy="123")` | HTTPS and copy actions run locally. Use `buttons=` on the reply or edit. Use `remove_keyboard=True` to clear the keyboard. |
+| `await m.action("typing")` | Show typing, processing, upload_photo, upload_document or record_voice for up to eight seconds. Still reply or acknowledge the update. |
 | `await m.ack()` | Mark handled without replying. Events with no matching handler are automatically acknowledged. |
 | `await m.edit(text)`, `await m.delete()` | Change or remove this update's existing bot reply |
 | `await m.download(m.files[0], max_bytes=...)` | Download bounded bytes. Default cap 16 MiB. Treat media and names as untrusted input. |

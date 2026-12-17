@@ -1,5 +1,9 @@
 # Releasing lawra-bot
 
+## 0.2.0
+
+Add atomic text batches, quoted replies, optional Markdown, activity indicators, URL and copy buttons and keyboard edits. Existing handlers and plain-text replies retain their wire format.
+
 ## 0.1.0
 
 First public release of the async Python SDK for Lawra Bot API v1.
