@@ -1,0 +1,4 @@
+include ARCHITECTURE.md
+include RELEASE.md
+recursive-include examples *.py
+recursive-include tests *.py
