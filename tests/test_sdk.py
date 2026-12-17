@@ -40,6 +40,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.fail, headers={"Retry-After": "17", "Location": URL}, text=TOKEN
             )
         result = {"updateId": TURN["updateId"]}
+        if method == "sendNotification":
+            result = {"id": "n"}
+        if method == "verifyLaunch":
+            result = {"chatId": TURN["chatId"]}
         if method == "getMe":
             result = {"username": "testbot"}
         if method == "getUpdates":
@@ -136,6 +140,21 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len(trace), 4)
         redis.set.assert_awaited_once()
         redis.delete.assert_awaited_once()
+
+    async def test_permissions(self):
+        from datetime import datetime, timezone
+
+        when = datetime(2030, 1, 1, tzinfo=timezone.utc)
+        self.assertEqual(
+            await self.bot.notify("Reminder", key="r", schedule=when, topic="reminders"), "n"
+        )
+        self.assertEqual(self.calls[-1][1]["schedule"], "2030-01-01T00:00:00.000Z")
+        self.assertEqual(await self.bot.verify_launch("a" * 43), TURN["chatId"])
+        with self.assertRaises(ValueError):
+            await self.bot.notify("Reminder", key="r", schedule=when.replace(tzinfo=None))
+        self.fail = 403
+        with self.assertRaises(APIError):
+            await self.bot.notify("Reminder", key="r")
 
     async def test_token_and_origin(self):
         for url in ("http://example.com", "https://user@example.com", "https://example.com/other"):

@@ -1,5 +1,9 @@
 # Releasing lawra-bot
 
+## 0.4.0
+
+Add opt-in scheduled inbox notifications and Mini App launch verification. The 0.2 and 0.3 changes below are included in this release.
+
 ## 0.3.0
 
 Add routing, middleware, message filters and expiring conversation state.

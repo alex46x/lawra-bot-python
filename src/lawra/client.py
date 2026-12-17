@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from typing import Any, Literal, TypeVar
 from urllib.parse import urlsplit
 
@@ -92,6 +93,47 @@ class Client:
         if not isinstance(body, dict) or body.get("ok") is not True or "result" not in body:
             raise ProtocolError(f"Invalid {method} response")
         return body["result"]
+
+    async def notify(
+        self,
+        text: str,
+        *,
+        key: str,
+        topic: Literal["announcements", "reminders", "daily"] = "announcements",
+        chat_id: str | None = None,
+        schedule: datetime | None = None,
+    ) -> str:
+        """Deliver a scheduled or immediate inbox notice to opted-in chats. Reuse key on retries."""
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key)
+            or not text.strip()
+            or len(text.encode("utf-16-le")) > 2000
+        ):
+            raise ValueError("Use a unique key and at most 1000 UTF-16 units")
+        data: dict[str, Any] = {"text": text, "key": key, "topic": topic}
+        if chat_id is not None:
+            data["chatId"] = chat_id
+        if schedule is not None:
+            if schedule.utcoffset() is None:
+                raise ValueError("Provide a timezone-aware datetime")
+            data["schedule"] = (
+                schedule.astimezone(timezone.utc)
+                .isoformat(timespec="milliseconds")
+                .replace("+00:00", "Z")
+            )
+        result = await self._call("sendNotification", **data)
+        if not isinstance(result, dict) or not isinstance(result.get("id"), str):
+            raise ProtocolError("Invalid notice confirmation")
+        return str(result["id"])
+
+    async def verify_launch(self, ticket: str) -> str:
+        """Redeem a one-time Mini App ticket on the developer server."""
+        if not re.fullmatch(r"[\w-]{43}", ticket, re.ASCII):
+            raise ValueError("Invalid launch ticket")
+        result = await self._call("verifyLaunch", token=ticket)
+        if not isinstance(result, dict) or not isinstance(result.get("chatId"), str):
+            raise ProtocolError("Invalid launch response")
+        return str(result["chatId"])
 
     async def get_me(self) -> dict[str, Any]:
         profile = await self._call("getMe")

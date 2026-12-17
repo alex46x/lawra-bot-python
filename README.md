@@ -67,7 +67,7 @@ unset LAWRA_BOT_TOKEN
 
 In LawraDev, open the bot's **Test chat**, press **Start** and tap **Help**. Allow up to a minute for an idle worker to poll. Press Ctrl+C to stop polling.
 
-Keep one polling process running per token. Pending bots are available to their owners for testing. Request admin approval before making yours public. Bots can reply to users in direct chats only. They cannot join rooms or broadcast messages.
+Keep one polling process running per token. Pending bots are available to their owners for testing. Request admin approval before making yours public. Bots can reply to users in direct chats only. They cannot join rooms. Scheduled inbox notices require separate approval and subscription.
 
 ## Conversations and routing
 
@@ -101,6 +101,12 @@ Pass `store=MemoryStore()`, `SQLiteStore("bot.sqlite")` or `RedisStore(async_cli
 Message fields include `text`, `args`, `files`, `callback_data`, `source_id`, `created_at`, `chat_id` and `update_id`. Use an explicit reply or ack in every matching handler. Each intentional button tap has its own update ID. Unhandled failures may redeliver. Make external side effects idempotent using a durable record keyed by bot and update ID. Save file IDs and reuse the exact reply on retry. A timeout can mean the first request succeeded.
 
 Use [the media example](https://github.com/alex46x/lawra-bot-python/blob/main/examples/media.py) with GUIDE_PDF set to a local file. Media needs enabled private storage on Lawra and available bot quota. The SDK does not require R2 keys. HTTPX request logging can include signed storage URLs. Keep it disabled and do not log incoming messages or webhook bodies.
+
+## Opt-in inbox and Mini Apps
+
+An admin must enable notifications. Users subscribe by topic in Bot Info. Call `await bot.notify("Class moved to 302", key="class-101-20261218")` to reach subscribers. The topics are `announcements` (default), `daily` and `reminders`. Pass `chat_id=m.chat_id` for an individual reminder and a timezone-aware `schedule=` up to seven days ahead. Use the same key and payload on retries. Each message appears for up to 24 hours when the chat opens or refreshes. Plan for ten notices per bot per UTC day. The daily topic does not repeat automatically. Schedule each occurrence separately.
+
+Mini Apps need separate admin approval on the bot's verified webhook host. On each user-approved launch the sandboxed frame receives a one-time ticket in the URL fragment `#lawra=...`. Send it over HTTPS to your own server and call `chat_id = await bot.verify_launch(ticket)` there within 60 seconds. Keep bot credentials on the server. The frame has an opaque origin. Avoid cookie authentication and never trust the origin alone. Never log the ticket or relay it to third parties.
 
 ## Webhook pilot
 
