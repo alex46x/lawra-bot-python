@@ -9,6 +9,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from .client import Client, ProtocolError
+from .state import Conversation
 
 
 def _validate(text: str, maximum: int = 2000, *, optional: bool = False) -> str:
@@ -91,6 +92,14 @@ class Message:
     callback_data: str | None = None
     source_id: str | None = None
     files: tuple[File, ...] = ()
+    _state: Conversation | None = field(default=None, init=False)
+
+    @property
+    def state(self) -> Conversation:
+        if self._state is None:
+            raise RuntimeError("Configure Bot(..., store=MemoryStore()) to use conversations")
+        return self._state
+
     answered: bool = field(default=False, init=False)
 
     @classmethod

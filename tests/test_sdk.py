@@ -85,6 +85,58 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await message.edit("New", remove_keyboard=True)
         self.assertTrue(self.calls[-1][1]["removeKeyboard"])
 
+    async def test_framework(self):
+        import tempfile
+
+        from lawra import MemoryStore, RedisStore, Router, SQLiteStore, filters
+
+        redis = AsyncMock()
+        cache = {}
+        redis.get.side_effect = cache.get
+        redis.set.side_effect = lambda k, v, ex: cache.update({k: v})
+        redis.delete.side_effect = lambda k: cache.pop(k, None)
+        with tempfile.TemporaryDirectory() as path:
+            for store in (SQLiteStore(path + "/bot.db"), MemoryStore(), RedisStore(redis)):
+                async with Bot(
+                    TOKEN, store=store, transport=httpx.MockTransport(self.respond)
+                ) as bot:
+                    router = Router()
+                    trace = []
+
+                    @bot.middleware
+                    async def guard(m, next_handler):
+                        trace.append(m.chat_id)
+                        await next_handler(m)
+
+                    @router.command("start")
+                    async def start(m):
+                        await m.state.set("name", course="CSE")
+                        await m.reply("Name?")
+
+                    @router.step("name")
+                    async def finish(m):
+                        await m.reply(m.text + " " + m.state.data["course"])
+                        await m.state.clear()
+
+                    @router.message(filters.regex("^Sam"))
+                    async def hello(m):
+                        await m.reply("fallback")
+
+                    bot.include(router)
+                    with self.assertRaises(ValueError):
+                        bot.include(router)
+                    await bot.dispatch(TURN)
+                    for chat, expected in [
+                        ("other", "fallback"),
+                        (TURN["chatId"], "Sam CSE"),
+                        (TURN["chatId"], "fallback"),
+                    ]:
+                        await bot.dispatch(dict(TURN, chatId=chat, text="Sam"))
+                        self.assertEqual(self.calls[-1][1]["text"], expected)
+                    self.assertEqual(len(trace), 4)
+        redis.set.assert_awaited_once()
+        redis.delete.assert_awaited_once()
+
     async def test_token_and_origin(self):
         for url in ("http://example.com", "https://user@example.com", "https://example.com/other"):
             with self.assertRaises(ValueError):

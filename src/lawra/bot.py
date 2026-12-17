@@ -3,22 +3,28 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .client import APIError, Client, NetworkError
+from .filters import Predicate
 from .message import Message
+from .state import Conversation, Store
 
 Handler = Callable[[Message], Awaitable[None]]
 Decorator = Callable[[Handler], Handler]
 log = logging.getLogger("lawra")
 
 
-class Bot(Client):
-    def __init__(self, token: str, **options: Any):
-        super().__init__(token, **options)
+Middleware = Callable[[Message, Handler], Awaitable[None]]
+
+
+class Router:
+    def __init__(self) -> None:
+        self._filters: list[tuple[Predicate, Handler]] = []
         self._routes: dict[tuple[str, str], Handler] = {}
         self._polling = False
 
@@ -41,23 +47,74 @@ class Bot(Client):
         """Match exact callback data, or omit data for a fallback."""
         return self._register("callback", data)
 
-    def message(self) -> Decorator:
-        """Handle ordinary messages, files and unmatched commands."""
-        return self._register("message")
+    def step(self, name: str) -> Decorator:
+        if not name:
+            raise ValueError("Step needs a name")
+        return self._register("step", name)
 
-    async def dispatch(self, update: dict[str, Any]) -> None:
-        msg = Message.parse(self, update)
+    def include(self, router: Router) -> None:
+        if self._routes.keys() & router._routes.keys() or self is router:
+            raise ValueError("Duplicate routes")
+        self._routes.update(router._routes)
+        self._filters.extend(router._filters)
+
+    def message(self, predicate: Predicate | None = None) -> Decorator:
+        """Handle ordinary messages, files and unmatched commands."""
+        if predicate is None:
+            return self._register("message")
+
+        def add(handler: Handler) -> Handler:
+            self._filters.append((predicate, handler))
+            return handler
+
+        return add
+
+
+class Bot(Client, Router):
+    def __init__(self, token: str, *, store: Store | None = None, **options: Any):
+        Client.__init__(self, token, **options)
+        Router.__init__(self)
+        self._store = store
+        self._prefix = "lawra:" + hashlib.sha256(token.encode()).hexdigest()[:24] + ":"
+        self._middleware: list[Middleware] = []
+
+    def middleware(self, handler: Middleware) -> Middleware:
+        self._middleware.append(handler)
+        return handler
+
+    async def _route(self, msg: Message) -> None:
         if msg.callback_data is not None:
             handler = self._routes.get(("callback", msg.callback_data)) or self._routes.get(
                 ("callback", "")
             )
         else:
             command = msg.text.split(maxsplit=1)[0][1:] if msg.text.startswith("/") else ""
-            handler = self._routes.get(("command", command)) or self._routes.get(("message", ""))
+            handler = self._routes.get(("command", command))
+            if not handler and msg._state and msg.state.step:
+                handler = self._routes.get(("step", msg.state.step))
+            if not handler:
+                handler = next(
+                    (h for check, h in self._filters if check(msg)),
+                    self._routes.get(("message", "")),
+                )
         if handler is None:
             await msg.ack()
-            return
-        await handler(msg)
+        else:
+            await handler(msg)
+
+    async def dispatch(self, update: dict[str, Any]) -> None:
+        msg = Message.parse(self, update)
+        if self._store is not None:
+            msg._state = Conversation(self._store, self._prefix + msg.chat_id)
+            await msg.state.load()
+
+        async def call(message: Message, index: int = 0) -> None:
+            if index == len(self._middleware):
+                await self._route(message)
+            else:
+                await self._middleware[index](message, lambda current: call(current, index + 1))
+
+        await call(msg)
         if not msg.answered:
             raise RuntimeError("Handler returned without reply() or ack()")
 

@@ -1,5 +1,9 @@
 # Releasing lawra-bot
 
+## 0.3.0
+
+Add routing, middleware, message filters and expiring conversation state.
+
 ## 0.2.0
 
 Add atomic text batches, quoted replies, optional Markdown, activity indicators, URL and copy buttons and keyboard edits. Existing handlers and plain-text replies retain their wire format.

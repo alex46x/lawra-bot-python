@@ -69,6 +69,12 @@ In LawraDev, open the bot's **Test chat**, press **Start** and tap **Help**. All
 
 Keep one polling process running per token. Pending bots are available to their owners for testing. Request admin approval before making yours public. Bots can reply to users in direct chats only. They cannot join rooms or broadcast messages.
 
+## Conversations and routing
+
+See [the course example](https://github.com/alex46x/lawra-bot-python/blob/main/examples/conversation.py). Register handlers on a `Router()`, then call `bot.include(router)`. Commands take priority over the current `@bot.step("course")`, followed by the first matching `@bot.message(filters.photo)` or `filters.regex(...)` and finally the default message handler. Callbacks have separate routes. Middleware registered with `@bot.middleware` receives the message and an async next handler. Call `await next_handler(message)` or reply or acknowledge directly.
+
+Pass `store=MemoryStore()`, `SQLiteStore("bot.sqlite")` or `RedisStore(async_client)` to Bot. State is scoped to the token and chat. Call `await m.state.set("course", ttl=300, topic="math")`, read `m.state.data` and call `await m.state.clear()` on completion or cancellation. TTL defaults to 15 minutes. Expiry prevents reads. Memory and SQLite cleanup is lazy. Keep data minimal and protect local files. Token rotation resets the namespace. Serialize concurrent webhook requests per chat and deduplicate side effects before advancing state.
+
 ## Python API
 
 | Call | Behavior |
