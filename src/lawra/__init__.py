@@ -3,7 +3,7 @@
 from . import filters
 from .bot import Bot, Router
 from .client import APIError, LawraError, NetworkError, ProtocolError
-from .message import Button, File, Keyboard, Message
+from .message import Button, File, Keyboard, Message, pagination
 from .state import Conversation, MemoryStore, RedisStore, SQLiteStore
 from .webhook import Webhook
 
@@ -24,4 +24,5 @@ __all__ = [
     "NetworkError",
     "ProtocolError",
     "Webhook",
+    "pagination",
 ]

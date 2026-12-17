@@ -1,8 +1,12 @@
 # Releasing lawra-bot
 
+## 1.0.0
+
+This release rolls the messaging, framework and consent changes below into one upgrade from 0.1.0. It adds pagination, composable predicates and per-process serialization for stateful handlers. The 0.2–0.4 entries describe implementation milestones bundled in 1.0.0.
+
 ## 0.4.0
 
-Add opt-in scheduled inbox notifications and Mini App launch verification. The 0.2 and 0.3 changes below are included in this release.
+Add opt-in scheduled inbox notifications and Mini App launch verification.
 
 ## 0.3.0
 

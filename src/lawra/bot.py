@@ -75,6 +75,7 @@ class Bot(Client, Router):
         Client.__init__(self, token, **options)
         Router.__init__(self)
         self._store = store
+        self._locks = [asyncio.Lock() for _ in range(64)] if store is not None else []
         self._prefix = "lawra:" + hashlib.sha256(token.encode()).hexdigest()[:24] + ":"
         self._middleware: list[Middleware] = []
 
@@ -104,6 +105,14 @@ class Bot(Client, Router):
 
     async def dispatch(self, update: dict[str, Any]) -> None:
         msg = Message.parse(self, update)
+        if self._store is not None:
+            # A bounded lock pool serializes same-chat webhook callbacks in this process.
+            async with self._locks[hash(msg.chat_id) % len(self._locks)]:
+                await self._dispatch(msg)
+        else:
+            await self._dispatch(msg)
+
+    async def _dispatch(self, msg: Message) -> None:
         if self._store is not None:
             msg._state = Conversation(self._store, self._prefix + msg.chat_id)
             await msg.state.load()

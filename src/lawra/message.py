@@ -50,6 +50,20 @@ class Button:
 
 
 Keyboard = Sequence[Sequence[Button]]
+
+
+def pagination(page: int, pages: int, *, prefix: str = "page") -> list[Button]:
+    """A one-based navigation row. Use @bot.callback() to handle prefix:number."""
+    if not 1 <= page <= pages or not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", prefix) or pages > 10**9:
+        raise ValueError("Choose a valid page and callback prefix")
+    row = []
+    if page > 1:
+        row.append(Button("Previous", f"{prefix}:{page - 1}"))
+    if page < pages:
+        row.append(Button("Next", f"{prefix}:{page + 1}"))
+    return row
+
+
 Kind = Literal["photo", "audio", "video", "document", "voice"]
 
 

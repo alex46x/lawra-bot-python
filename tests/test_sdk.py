@@ -39,7 +39,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(
                 self.fail, headers={"Retry-After": "17", "Location": URL}, text=TOKEN
             )
-        result = {"updateId": TURN["updateId"]}
+        result = {"updateId": body.get("updateId", TURN["updateId"])}
         if method == "sendNotification":
             result = {"id": "n"}
         if method == "verifyLaunch":
@@ -155,6 +155,28 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.fail = 403
         with self.assertRaises(APIError):
             await self.bot.notify("Reminder", key="r")
+
+    async def test_pagination_and_serialization(self):
+        from lawra import MemoryStore, filters, pagination
+
+        self.assertEqual(pagination(1, 2), [Button("Next", "page:2")])
+        self.assertEqual(pagination(2, 2), [Button("Previous", "page:1")])
+        self.assertTrue(filters.all_of(filters.text, filters.regex("start"))(self.msg()))
+        with self.assertRaises(ValueError):
+            pagination(0, 2)
+        async with Bot(
+            TOKEN, store=MemoryStore(), transport=httpx.MockTransport(self.respond)
+        ) as bot:
+
+            @bot.command("start")
+            async def slow(m):
+                value = int(m.state.data.get("value", 0)) + 1
+                await asyncio.sleep(0)
+                await m.state.set("n", value=str(value))
+                await m.reply(str(value))
+
+            await asyncio.gather(bot.dispatch(TURN), bot.dispatch(dict(TURN, updateId="b" * 64)))
+            self.assertEqual([body["text"] for _, body in self.calls], ["1", "2"])
 
     async def test_token_and_origin(self):
         for url in ("http://example.com", "https://user@example.com", "https://example.com/other"):

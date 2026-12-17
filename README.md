@@ -4,6 +4,10 @@ Build a bot that replies to direct messages on [Lawra](https://www.lawra.site) u
 
 [Installation](#installation) · [Python API](#python-api) · [Examples](https://github.com/alex46x/lawra-bot-python/tree/main/examples) · [MIT license](https://github.com/alex46x/lawra-bot-python/blob/main/LICENSE)
 
+## Upgrading from 0.1.0
+
+Existing command, callback, text and media handlers work unchanged. Upgrade with `python -m pip install --upgrade lawra-bot`. The 1.x series preserves documented public calls. Server quotas and pilot permissions can change independently.
+
 ## Installation
 
 Use Python 3.10 or later. In a virtual environment, install the `lawra-bot` distribution and import it as `lawra`.
@@ -73,7 +77,36 @@ Keep one polling process running per token. Pending bots are available to their 
 
 See [the course example](https://github.com/alex46x/lawra-bot-python/blob/main/examples/conversation.py). Register handlers on a `Router()`, then call `bot.include(router)`. Commands take priority over the current `@bot.step("course")`, followed by the first matching `@bot.message(filters.photo)` or `filters.regex(...)` and finally the default message handler. Callbacks have separate routes. Middleware registered with `@bot.middleware` receives the message and an async next handler. Call `await next_handler(message)` or reply or acknowledge directly.
 
-Pass `store=MemoryStore()`, `SQLiteStore("bot.sqlite")` or `RedisStore(async_client)` to Bot. State is scoped to the token and chat. Call `await m.state.set("course", ttl=300, topic="math")`, read `m.state.data` and call `await m.state.clear()` on completion or cancellation. TTL defaults to 15 minutes. Expiry prevents reads. Memory and SQLite cleanup is lazy. Keep data minimal and protect local files. Token rotation resets the namespace. Serialize concurrent webhook requests per chat and deduplicate side effects before advancing state.
+Pass `store=MemoryStore()`, `SQLiteStore("bot.sqlite")` or `RedisStore(async_client)` to Bot. State is scoped to the token and chat. Call `await m.state.set("course", ttl=300, topic="math")`, read `m.state.data` and call `await m.state.clear()` on completion or cancellation. TTL defaults to 15 minutes. Expiry prevents reads. Memory and SQLite cleanup is lazy. Keep data minimal and protect local files. Token rotation resets the namespace. Stateful dispatch serializes each chat within one bot instance. Coordinate multiple workers and deduplicate side effects before advancing state.
+
+## Interactive replies
+
+```python
+from lawra import pagination
+
+
+@bot.command("topics")
+async def topics(m: Message) -> None:
+    await m.action("typing")
+    await m.reply_many(
+        ["**Course guide**", "Page 1 of 3"],
+        parse_mode="Markdown",
+        quote=True,
+        buttons=[pagination(1, 3)],
+    )
+
+
+@bot.callback()
+async def change_page(m: Message) -> None:
+    value = m.callback_data or ""
+    if value not in {"page:1", "page:2", "page:3"}:
+        await m.ack()
+        return
+    page = int(value.split(":")[1])
+    await m.reply(f"Page {page} of 3", buttons=[pagination(page, 3)])
+```
+
+Register these handlers before calling `bot.run()`. The web client supports a flat Markdown subset with bold, italic, underline, strikethrough, code, fenced code, quotes, spoilers and HTTPS links. Plain text is the default. Use `filters.all_of` and `filters.any_of` to combine predicates.
 
 ## Python API
 

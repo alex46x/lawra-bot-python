@@ -8,6 +8,14 @@ from .message import Message
 Predicate = Callable[[Message], bool]
 
 
+def all_of(*checks: Predicate) -> Predicate:
+    return lambda m: all(check(m) for check in checks)
+
+
+def any_of(*checks: Predicate) -> Predicate:
+    return lambda m: any(check(m) for check in checks)
+
+
 def attachment(kind: str) -> Predicate:
     return lambda m: any(file.kind == kind for file in m.files)
 
