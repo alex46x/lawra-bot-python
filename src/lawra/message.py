@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import re
-from typing import Any, Literal, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 from .client import Client, ProtocolError
 
@@ -27,7 +28,7 @@ class Button:
             raise ValueError("Invalid button label")
         if not self.data.strip() or len(self.data.encode()) > 64:
             raise ValueError("Button data must be 1 to 64 UTF-8 bytes")
-        return dict(text=label, data=self.data)
+        return {"text": label, "data": self.data}
 
 
 Keyboard = Sequence[Sequence[Button]]
